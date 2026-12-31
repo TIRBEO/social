@@ -5,12 +5,12 @@ import { Users } from "@phosphor-icons/react";
 import { EmptyState } from "@/components/empty-state";
 import { Composer } from "@/components/composer";
 import { PostCard } from "@/components/post-card";
-import { useSocial } from "@/lib/store";
+import { displayedFeed, useStore } from "@/lib/data/data-provider";
 
 export function Feed() {
-  const { posts } = useSocial();
+  const { feed, profilesById } = useStore();
 
-  const visible = posts.filter((post) => !post.replyTo);
+  const visible = displayedFeed(feed).filter((post) => !post.inReplyToId);
 
   return (
     <>
@@ -28,7 +28,9 @@ export function Feed() {
           }
         />
       ) : (
-        visible.map((post) => <PostCard key={post.id} post={post} />)
+        visible.map((post) => (
+          <PostCard key={post.id} post={post} author={profilesById[post.authorId]} />
+        ))
       )}
 
       <div className="feed-end">You are all caught up</div>

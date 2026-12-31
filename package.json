@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
-    "@tirbeo/design-tokens": "file:../../packages/design-tokens",
+    "@tirbeo/design-tokens": "file:./vendor/design-tokens",
     "next": "16.4.2",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"

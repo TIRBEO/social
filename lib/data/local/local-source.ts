@@ -82,9 +82,15 @@ export class LocalDataSource implements DataSource {
         this.db = buildSeedDataset();
         // Demo accounts share one password so the login screen can sign you in as
         // them. Fixed salt → identical hashes across tabs, which keeps seeds equal.
+        const demoHashes = new Map<string, string>();
         for (const u of Object.values(this.db.users)) {
           if (!u.demo) continue;
-          u.passHash = await hashPassword(DEMO_PASSWORD, u.salt);
+          let passHash = demoHashes.get(u.salt);
+          if (!passHash) {
+            passHash = await hashPassword(DEMO_PASSWORD, u.salt);
+            demoHashes.set(u.salt, passHash);
+          }
+          u.passHash = passHash;
         }
         stampAllRows(this.db, 0);
         await this.persist();

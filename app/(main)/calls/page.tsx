@@ -1,37 +1,26 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ArrowLeft, Phone, PhoneCall } from "@phosphor-icons/react";
+import Link from "next/link";
+import { Phone, PhoneCall } from "@phosphor-icons/react";
+import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/empty-state";
 
 type CallTab = "all" | "missed";
 
 export default function CallsPage() {
-  const router = useRouter();
   const [tab, setTab] = useState<CallTab>("all");
 
   return (
     <>
-      <header className="topbar">
-        <button
-          type="button"
-          className="topbar-icon"
-          aria-label="Back"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft size={20} />
-        </button>
-        <h1>Calls</h1>
-      </header>
+      <PageHeader title="Calls" subtitle="Voice and video history" back="/feed" />
 
-      <div className="tabs follows-tabs" role="tablist" aria-label="Calls">
+      <div className="s-tabs" role="tablist" aria-label="Calls">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "all"}
-          className={`tab ${tab === "all" ? "active" : ""}`}
+          className={`s-tab${tab === "all" ? " is-active" : ""}`}
           onClick={() => setTab("all")}
         >
           All
@@ -40,7 +29,7 @@ export default function CallsPage() {
           type="button"
           role="tab"
           aria-selected={tab === "missed"}
-          className={`tab ${tab === "missed" ? "active" : ""}`}
+          className={`s-tab${tab === "missed" ? " is-active" : ""}`}
           onClick={() => setTab("missed")}
         >
           Missed
@@ -52,7 +41,7 @@ export default function CallsPage() {
         title={tab === "missed" ? "No missed calls" : "No calls yet"}
         text="Start a voice or video call from a conversation and it will show up here."
         action={
-          <Link href="/messages" className="btn-primary">
+          <Link href="/chats" className="s-cta">
             Go to messages
           </Link>
         }

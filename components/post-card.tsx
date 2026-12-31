@@ -3,40 +3,33 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import {
+  BookmarkSimple,
+  ChatCircle,
+  DotsThreeVertical,
+  Flag,
+  Heart,
+  PaperPlaneTilt,
+  PencilSimple,
+  Repeat,
+  Trash,
+  X,
+} from "@phosphor-icons/react";
 import { Avatar } from "@/components/avatar";
 import { RelativeTime } from "@/components/relative-time";
-import { ReplyComposer } from "@/components/comment-composer";
 import { ReportSheet } from "@/components/report-sheet";
-import { linkifyText } from "@/lib/linkify";
 import { Spinner } from "@/components/spinner";
+import { linkifyText } from "@/lib/linkify";
 import { useStore } from "@/lib/data/data-provider";
 import { useT } from "@/lib/i18n";
-import { absoluteDateTime } from "@/lib/format";
+import { absoluteDateTime, compactCount } from "@/lib/format";
 import { getDataSource } from "@/lib/data";
-import type { Post, Profile } from "@/lib/data/types";
-import { compactCount } from "@/lib/format";
 import { releaseMediaUrl } from "@/lib/data/local/media";
-import {
-  Bookmark,
-  Heart,
-  MessageCircle,
-  MoreVertical,
-  Repeat,
-  Send,
-  Trash2,
-  Pencil,
-  defineSymbol,
-} from "@tirbeo/design-tokens";
-const FlagSymbol = defineSymbol('SFFlag');
-
-/* Threads' post: avatar with the connector line running through it, a dense
-   meta row, the text, then a quiet action row. Liking is optimistic against
-   the mock store — no server round-trip exists yet. */
+import type { Post, Profile } from "@/lib/data/types";
 
 export function PostCard({
   post,
   author,
-  showThreadLine = true,
   detail = false,
 }: {
   post: Post;
@@ -62,11 +55,13 @@ export function PostCard({
   const [repostedByMe, setRepostedByMe] = useState<string | null>(null);
   const [bookmarked, setBookmarked] = useState(false);
 
-  /* Resolve blob media once per mount; remote imageUrl seeds still work. */
   useEffect(() => {
     let cancelled = false;
     const ids = post.mediaIds ?? [];
-    if (ids.length === 0) { setMediaUrls([]); return; }
+    if (ids.length === 0) {
+      setMediaUrls([]);
+      return;
+    }
     void Promise.all(ids.map((id) => getDataSource().getMediaUrl(id).catch(() => ""))).then((urls) => {
       if (cancelled) urls.forEach((u) => u && URL.revokeObjectURL(u));
       else setMediaUrls(urls.filter(Boolean));
@@ -77,25 +72,28 @@ export function PostCard({
     };
   }, [post.mediaIds]);
 
-  /* Quote-reposts render their original inline. */
   useEffect(() => {
     const targetId = post.quotedPostId ?? post.repostOfId;
     if (!targetId || quoted?.id === targetId) return;
     let cancelled = false;
     void getDataSource().getPost(targetId).then((p) => !cancelled && setQuoted(p));
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [post.quotedPostId, post.repostOfId, quoted?.id]);
 
-  /* Did I already repost this? The rendered feed folds repost rows away, so
-     derive the Undo state from the store's source directly — asking the source
-     keeps it correct even when the page window omits the row. */
   useEffect(() => {
     if (!me) return;
     let cancelled = false;
-    void getDataSource().hasRepostOf(post.id).then((id) => {
-      if (!cancelled) setRepostedByMe(id);
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
+    void getDataSource()
+      .hasRepostOf(post.id)
+      .then((id) => {
+        if (!cancelled) setRepostedByMe(id);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [me, post.id, feed]);
 
   useEffect(() => {
@@ -107,14 +105,17 @@ export function PostCard({
         setBlocked(b.some((p) => p.id === post.authorId));
       })
       .catch(() => undefined);
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [post.authorId, feed]);
 
-  /* Menus close on Escape or any click outside — keyboard and mouse parity. */
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
-    const onDown = (e: PointerEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false); };
+    const onDown = (e: PointerEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
     return () => {
@@ -123,14 +124,17 @@ export function PostCard({
     };
   }, [menuOpen]);
 
-  /* Saved-state is store truth: a bookmark page visit or another tab's toggle
-     must not leave this button stuck on a stale local guess. */
   useEffect(() => {
     let cancelled = false;
-    void getDataSource().listBookmarks().then((list) => {
-      if (!cancelled) setBookmarked(list.some((p) => p.id === post.id));
-    }).catch(() => undefined);
-    return () => { cancelled = true; };
+    void getDataSource()
+      .listBookmarks()
+      .then((list) => {
+        if (!cancelled) setBookmarked(list.some((p) => p.id === post.id));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
   }, [post.id, feed]);
 
   if (!author) return null;
@@ -167,13 +171,22 @@ export function PostCard({
   async function runModeration(authorId: string, action: "mute" | "unmute" | "block" | "unblock") {
     const src = getDataSource();
     try {
-      if (action === "mute") { await src.mute(authorId); setMuted(true); }
-      else if (action === "unmute") { await src.unmute(authorId); setMuted(false); }
-      else if (action === "block") { await src.block(authorId); setBlocked(true); }
-      else { await src.unblock(authorId); setBlocked(false); }
+      if (action === "mute") {
+        await src.mute(authorId);
+        setMuted(true);
+      } else if (action === "unmute") {
+        await src.unmute(authorId);
+        setMuted(false);
+      } else if (action === "block") {
+        await src.block(authorId);
+        setBlocked(true);
+      } else {
+        await src.unblock(authorId);
+        setBlocked(false);
+      }
       setMenuOpen(false);
     } catch {
-      /* blocked-by-block etc — the fold will hide the card anyway */
+      /* blocked-by-block etc. */
     }
   }
 
@@ -190,68 +203,81 @@ export function PostCard({
   }
 
   return (
-    <article className="th-post">
-      {showThreadLine && (
-        <span className="th-thread-rail" aria-hidden="true">
-          <Link href={`/u/${author.username}`} className="th-thread-avatar" aria-label={author.displayName}>
-            <Avatar src={author.avatarUrl} alt="" size={38} mediaId={author.avatarMediaId} />
-          </Link>
-          <i className="th-thread-line" />
-        </span>
-      )}
-      {!showThreadLine && (
-        <Link href={`/u/${author.username}`} className="th-thread-avatar" aria-label={author.displayName}>
-          <Avatar src={author.avatarUrl} alt="" size={38} mediaId={author.avatarMediaId} />
-        </Link>
-      )}
+    <article className={`s-post${detail ? " s-post--detail" : ""}`}>
+      <Link href={`/u/${author.username}`} className="s-post-avatar" aria-label={author.displayName}>
+        <Avatar src={author.avatarUrl} alt="" size={40} mediaId={author.avatarMediaId} />
+      </Link>
 
-      <div className="min-w-0 flex-1">
-        <header className="th-post-meta">
-          <Link href={`/u/${author.username}`} className="truncate font-semibold text-fg hover:underline">
+      <div className="s-post-body">
+        <header className="s-post-meta">
+          <Link href={`/u/${author.username}`} className="s-post-name">
             {author.displayName}
           </Link>
-          <Link href={`/u/${author.username}`} className="truncate text-subhead text-text-4 hover:underline">
-            @{author.username}
-          </Link>                          <span className="text-subhead text-text-4">·</span>                          <span className="shrink-0 text-subhead text-text-4">
+          <span className="s-post-handle">@{author.username}</span>
+          <span className="s-post-dot">·</span>
+          <Link href={`/p/${post.id}`} className="s-post-time">
             <RelativeTime iso={post.createdAt} />
-          </span>
-
+          </Link>
           {post.editedAt && (
-
-            <span className="shrink-0 text-footnote text-text-4" title={`Edited ${absoluteDateTime(post.editedAt)}`}>
+            <span className="s-post-time" title={`Edited ${absoluteDateTime(post.editedAt)}`}>
               · edited
             </span>
           )}
-          <span className="relative" ref={menuRef}>
+          <span className="s-post-more" ref={menuRef}>
             <button
               type="button"
-              className="icon-btn th-more"
+              className="icon-btn size-8"
               aria-label={t("post.options")}
               aria-expanded={menuOpen}
               onClick={() => setMenuOpen((v) => !v)}
             >
-              <MoreVertical className="size-[15px]" />
+              <DotsThreeVertical size={18} />
             </button>
             {menuOpen && (
-              <div className="absolute right-0 top-7 z-30 w-44 rounded-xl border border-hairline bg-surface py-1 shadow-pop" role="menu">
+              <div className="s-menu" role="menu">
                 {isMine ? (
                   <>
-                    <button type="button" role="menuitem" className="th-menu-item" onClick={() => { setDraft(post.text); setEditing(true); }}>
-                      <Pencil className="size-[14px]" /> {t("post.edit")}
-                    </button>
-                    <button type="button" role="menuitem" className="th-menu-item text-danger-text" onClick={() => { void deletePost(post.id); setMenuOpen(false); }}>
-                      <Trash2 className="size-[14px]" /> {t("post.delete")}
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button type="button" role="menuitem" className="th-menu-item" onClick={() => { setReporting(true); setMenuOpen(false); }}>
-                      {t("mod.report")}
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s-menu-item"
+                      onClick={() => {
+                        setDraft(post.text);
+                        setEditing(true);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <PencilSimple size={15} /> {t("post.edit")}
                     </button>
                     <button
                       type="button"
                       role="menuitem"
-                      className="th-menu-item"
+                      className="s-menu-item text-danger-text"
+                      onClick={() => {
+                        void deletePost(post.id);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <Trash size={15} /> {t("post.delete")}
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s-menu-item"
+                      onClick={() => {
+                        setReporting(true);
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <Flag size={15} /> {t("mod.report")}
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="s-menu-item"
                       onClick={() => void runModeration(post.authorId, muted ? "unmute" : "mute")}
                     >
                       {t(muted ? "mod.unmuteAuthor" : "mod.muteAuthor")}
@@ -259,7 +285,7 @@ export function PostCard({
                     <button
                       type="button"
                       role="menuitem"
-                      className="th-menu-item text-danger-text"
+                      className="s-menu-item text-danger-text"
                       onClick={() => void runModeration(post.authorId, blocked ? "unblock" : "block")}
                     >
                       {t(blocked ? "mod.unblockAuthor" : "mod.blockAuthor")}
@@ -271,21 +297,41 @@ export function PostCard({
           </span>
         </header>
 
+        {post.repostOfId && !post.text && !post.quotedPostId ? null : null}
+
         {editing ? (
-          <div className="mt-1 flex flex-col gap-2">
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={500} className="ob-input min-h-[64px] resize-y text-[16px]" aria-label="Edit post text" autoFocus />
+          <div className="mt-2 flex flex-col gap-2">
+            <textarea
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              maxLength={500}
+              className="s-textarea min-h-[72px]"
+              aria-label="Edit post text"
+              autoFocus
+            />
             <div className="flex gap-2">
-              <button type="button" className="btn btn-primary btn-xs" onClick={() => void saveEdit()}>Save</button>
-              <button type="button" className="btn btn-secondary btn-xs" onClick={() => { setEditing(false); setMenuOpen(false); }}>Cancel</button>
+              <button type="button" className="s-btn min-h-8 px-3 text-footnote" onClick={() => void saveEdit()}>
+                Save
+              </button>
+              <button
+                type="button"
+                className="s-btn is-secondary min-h-8 px-3 text-footnote"
+                onClick={() => {
+                  setEditing(false);
+                  setMenuOpen(false);
+                }}
+              >
+                Cancel
+              </button>
             </div>
           </div>
         ) : detail ? (
-          <p className="th-post-text">{post.text}</p>
+          <p className="s-post-text">{linkifyText(post.text)}</p>
         ) : (
           <div
             role="link"
             tabIndex={0}
-            className="th-post-text block cursor-pointer hover:opacity-90"
+            className="s-post-text cursor-pointer"
             onClick={(e) => {
               if ((e.target as HTMLElement).closest("a,button")) return;
               router.push(`/p/${post.id}`);
@@ -298,58 +344,61 @@ export function PostCard({
           </div>
         )}
 
-        {(post.imageUrl || mediaUrls.length > 0) && (
-          <div className={`th-media-grid${count === 1 ? " is-single" : count === 3 ? " is-trio" : ""}`}>
+        {count > 0 && (
+          <div className={`s-media-grid${count === 1 ? " is-single" : count > 1 ? " is-multi" : ""}`}>
             {sources.map((src, i) => (
-              <img key={i} src={src} alt="" loading="lazy" className="th-media-cell" />
+              <img key={i} src={src} alt="" loading="lazy" className="s-media-cell" />
             ))}
           </div>
         )}
 
         {(post.quotedPostId || post.repostOfId) && quoted && (
-          <div className="mt-2 rounded-xl border border-hairline p-3">
-            <span className="font-semibold text-fg">@{quoted.authorId.replace(/^u_/, "")}</span>
-            <p className="mt-1 line-clamp-3 text-sm text-text-2">{quoted.text}</p>
+          <div className="mt-2 rounded-xl border border-border p-3">
+            <span className="text-small font-semibold text-fg">@{quoted.authorId.replace(/^u_/, "")}</span>
+            <p className="mt-1 line-clamp-3 text-small text-text-2">{quoted.text}</p>
           </div>
         )}
 
-        <div className="th-post-actions">
+        <div className="s-actions">
           <button
             type="button"
-            className={`th-action${liked ? " is-on" : ""}`}
+            className={`s-action${liked ? " is-liked" : ""}`}
             onClick={like}
             aria-pressed={liked}
             aria-label={liked ? t("post.unlike") : t("post.like")}
           >
-            {likeBusy && !liked ? <Spinner size={13} /> : <Heart className="size-[18px]" />}
+            {likeBusy && !liked ? <Spinner size={13} /> : <Heart size={18} weight={liked ? "fill" : "regular"} />}
             {post.likeUserIds.length > 0 && <span>{compactCount(post.likeUserIds.length)}</span>}
           </button>
-          <button
-            type="button"
-            className="th-action"
+          <Link
+            href={`/p/${post.id}`}
+            className="s-action"
             aria-label={t("post.reply")}
             onClick={() => {
               if (!detail) void loadComments(post.id);
             }}
           >
-            <MessageCircle className="size-[18px]" />
+            <ChatCircle size={18} />
             {post.commentIds.length > 0 && <span>{compactCount(post.commentIds.length)}</span>}
-          </button>
+          </Link>
           <button
             type="button"
-            className={`th-action${repostedByMe ? " is-on" : ""}`}
+            className={`s-action${repostedByMe ? " is-reposted" : ""}`}
             onClick={() => void onRepost()}
             aria-pressed={!!repostedByMe}
             aria-label={repostedByMe ? t("post.undoRepost") : t("post.repost")}
-            onContextMenu={(e) => { e.preventDefault(); setQuoteBox(true); }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setQuoteBox(true);
+            }}
           >
-            <Repeat className="size-[18px]" />
+            <Repeat size={18} />
             {repostedByMe && <span>{t("post.undoRepost")}</span>}
           </button>
           {detail && (
             <button
               type="button"
-              className={`th-action${bookmarked ? " is-on" : ""}`}
+              className={`s-action${bookmarked ? " is-saved" : ""}`}
               aria-pressed={bookmarked}
               aria-label={t("post.bookmark")}
               onClick={async () => {
@@ -357,46 +406,52 @@ export function PostCard({
                 setBookmarked(on);
               }}
             >
-              <Bookmark className="size-[17px]" />
+              <BookmarkSimple size={17} weight={bookmarked ? "fill" : "regular"} />
               <span>{bookmarked ? t("post.saved") : t("post.bookmark")}</span>
             </button>
-          )}            <button
-              type="button"
-              className={`th-action th-action--quiet${shareDone ? " is-on" : ""}`}
-              aria-label={t("post.share")}
-              onClick={() => void sharePost()}
-            >
-              <Send className="size-[18px]" />
-              {shareDone && <span>{t("post.linkCopied")}</span>}
-            </button>
-            <button
-              type="button"
-              className={`th-action${blocked ? " is-on" : ""} th-action--flag`}
-              aria-label={t("post.flag")}
-              onClick={() => { setBlocked(blocked ? false : true); setMenuOpen(false); }}
-            >
-              <FlagSymbol className="size-[18px]" />
-              {blocked && <span>1</span>}
-            </button>
+          )}
+          <button
+            type="button"
+            className={`s-action${shareDone ? " is-saved" : ""}`}
+            aria-label={t("post.share")}
+            onClick={() => void sharePost()}
+          >
+            <PaperPlaneTilt size={17} />
+            {shareDone && <span>{t("post.linkCopied")}</span>}
+          </button>
         </div>
 
         {quoteBox && (
-          <div className="mb-2 rounded-xl border border-hairline p-3">
+          <div className="mb-2 mt-2 rounded-xl border border-border p-3">
             <textarea
-              className="ob-input min-h-[52px] resize-y text-sm"
-              placeholder={t("quote.placeholder")} data-qa="quote-input"
+              className="s-textarea min-h-[52px] text-small"
+              placeholder={t("quote.placeholder")}
+              data-qa="quote-input"
               maxLength={500}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               autoFocus
             />
             <div className="mt-2 flex justify-end gap-2">
-              <button type="button" className="btn btn-secondary btn-xs" onClick={() => { setQuoteBox(false); setDraft(post.text); }}>Cancel</button>
+              <button
+                type="button"
+                className="s-btn is-secondary min-h-8 px-3 text-footnote"
+                onClick={() => {
+                  setQuoteBox(false);
+                  setDraft(post.text);
+                }}
+              >
+                Cancel
+              </button>
               <button
                 type="button"
                 data-qa="quote-submit"
-                className="btn btn-primary btn-xs"
-                onClick={async () => { await repost(post.id, draft.trim() || undefined); setQuoteBox(false); setDraft(""); }}
+                className="s-btn min-h-8 px-3 text-footnote"
+                onClick={async () => {
+                  await repost(post.id, draft.trim() || undefined);
+                  setQuoteBox(false);
+                  setDraft("");
+                }}
               >
                 {t("post.quoteRepost")}
               </button>
@@ -404,10 +459,7 @@ export function PostCard({
           </div>
         )}
 
-        {detail && <div className="th-replies"><ReplyComposer postId={post.id} /></div>}
-        {reporting && (
-          <ReportSheet targetType="post" targetId={post.id} onClose={() => setReporting(false)} />
-        )}
+        {reporting && <ReportSheet targetType="post" targetId={post.id} onClose={() => setReporting(false)} />}
       </div>
     </article>
   );

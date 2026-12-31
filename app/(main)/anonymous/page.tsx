@@ -7,26 +7,15 @@ import {
   PaperPlaneTilt,
   Sparkle,
 } from "@phosphor-icons/react";
+import { PageHeader } from "@/components/page-header";
 
 type Confession = { id: string; text: string; at: string };
 type Tab = "confessions" | "ask";
 
 const initial: Confession[] = [
-  {
-    id: "a1",
-    text: "I still check my old profile before posting here. No idea why.",
-    at: "2h",
-  },
-  {
-    id: "a2",
-    text: "The best part of this app is the quiet timeline at 2am.",
-    at: "5h",
-  },
-  {
-    id: "a3",
-    text: "I have rewritten this post four times and it still sounds weird.",
-    at: "9h",
-  },
+  { id: "a1", text: "I still check my old profile before posting here. No idea why.", at: "2h" },
+  { id: "a2", text: "The best part of this app is the quiet timeline at 2am.", at: "5h" },
+  { id: "a3", text: "I have rewritten this post four times and it still sounds weird.", at: "9h" },
 ];
 
 const suggestions = [
@@ -64,10 +53,7 @@ export default function AnonymousPage() {
     event.preventDefault();
     const value = text.trim();
     if (!value) return;
-    setConfessions((current) => [
-      { id: `a_${Date.now()}`, text: value, at: "now" },
-      ...current,
-    ]);
+    setConfessions((current) => [{ id: `a_${Date.now()}`, text: value, at: "now" }, ...current]);
     setText("");
   };
 
@@ -86,16 +72,14 @@ export default function AnonymousPage() {
 
   return (
     <>
-      <header className="topbar">
-        <h1>Anon Ask</h1>
-      </header>
+      <PageHeader title="Anon Ask" subtitle="No name, no handle — just the post" back="/feed" />
 
-      <div className="tabs follows-tabs" role="tablist" aria-label="Anon Ask">
+      <div className="s-tabs" role="tablist" aria-label="Anon Ask">
         <button
           type="button"
           role="tab"
           aria-selected={tab === "confessions"}
-          className={`tab ${tab === "confessions" ? "active" : ""}`}
+          className={`s-tab${tab === "confessions" ? " is-active" : ""}`}
           onClick={() => setTab("confessions")}
         >
           Confessions
@@ -104,7 +88,7 @@ export default function AnonymousPage() {
           type="button"
           role="tab"
           aria-selected={tab === "ask"}
-          className={`tab ${tab === "ask" ? "active" : ""}`}
+          className={`s-tab${tab === "ask" ? " is-active" : ""}`}
           onClick={() => setTab("ask")}
         >
           Ask
@@ -113,131 +97,111 @@ export default function AnonymousPage() {
 
       {tab === "confessions" ? (
         <>
-          <form className="anon-form" onSubmit={submit}>
-            <span className="anon-mark">
-              <Ghost size={24} />
+          <form className="s-composer" onSubmit={submit}>
+            <span className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-text-3">
+              <Ghost size={20} />
             </span>
-            <div className="anon-main">
+            <div className="s-composer-box">
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
                 placeholder="Say it without your name…"
                 aria-label="Anonymous post"
                 maxLength={500}
+                className="s-composer-input"
               />
-              <div className="anon-row">
-                <span className="anon-hint">
-                  No name, no handle. Just the post.
-                </span>
-                <button
-                  type="submit"
-                  className="btn-primary"
-                  disabled={!text.trim()}
-                >
-                  <PaperPlaneTilt size={17} weight="fill" />
+              <div className="s-composer-foot">
+                <span className="s-muted text-footnote">No name, no handle. Just the post.</span>
+                <div className="s-composer-spacer" />
+                <button type="submit" className="s-post-btn-sm" disabled={!text.trim()}>
+                  <PaperPlaneTilt size={14} weight="fill" className="mr-1 inline" />
                   Post
                 </button>
               </div>
             </div>
           </form>
 
-          <div className="anon-list">
+          <div>
             {confessions.map((item) => (
-              <article key={item.id} className="anon-item">
-                <span className="anon-avatar">
+              <article key={item.id} className="s-post">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full border border-border bg-surface-2 text-text-3">
                   <Ghost size={20} />
                 </span>
-                <div className="anon-body">
-                  <div className="anon-head">
-                    <strong>Anonymous</strong>
-                    <span>· {item.at}</span>
+                <div className="s-post-body">
+                  <div className="s-post-meta">
+                    <span className="s-post-name">Anonymous</span>
+                    <span className="s-post-dot">·</span>
+                    <span className="s-post-time">{item.at}</span>
                   </div>
-                  <p>{item.text}</p>
+                  <p className="s-post-text">{item.text}</p>
                 </div>
               </article>
             ))}
           </div>
         </>
       ) : (
-        <div className="grok-page">
-          <section className="grok-hero">
-            <span className="grok-mark">
-              <ChatTeardropText size={26} />
+        <div className="s-settings-page">
+          <section className="s-card mb-5 p-5">
+            <span className="mb-3 grid size-12 place-items-center rounded-2xl border border-border bg-accent-soft text-accent-text">
+              <ChatTeardropText size={24} />
             </span>
-            <h2>Ask anything</h2>
-            <p>
-              Get a quick idea, a draft reply, or a summary of what people are
-              talking about.
+            <h2 className="text-title3 font-bold tracking-tight text-fg">Ask anything</h2>
+            <p className="mt-2 text-small leading-relaxed text-text-3">
+              Get a quick idea, a draft reply, or a summary of what people are talking about.
             </p>
           </section>
 
-          <form className="grok-form" onSubmit={ask}>
+          <form className="s-form" onSubmit={ask}>
             <textarea
               value={prompt}
               onChange={(event) => setPrompt(event.target.value)}
               placeholder="What do you want to ask?"
               aria-label="Ask a question"
               maxLength={2000}
+              className="s-textarea"
             />
-            <div className="grok-form-row">
-              <span className="grok-hint">
-                {prompt.length > 0
-                  ? `${prompt.length}/2000`
-                  : "Ask in your own words"}
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-footnote text-text-4">
+                {prompt.length > 0 ? `${prompt.length}/2000` : "Ask in your own words"}
               </span>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={!prompt.trim() || loading}
-              >
-                <PaperPlaneTilt size={18} weight="fill" />
+              <button type="submit" className="s-btn" disabled={!prompt.trim() || loading}>
+                <PaperPlaneTilt size={17} weight="fill" />
                 {loading ? "Thinking…" : "Ask"}
               </button>
             </div>
           </form>
 
-          <div className="grok-chips">
+          <div className="s-chip-row mt-4">
             {suggestions.map((item) => (
-              <button
-                key={item}
-                type="button"
-                className="grok-chip"
-                onClick={() => setPrompt(item)}
-              >
-                <Sparkle size={14} />
+              <button key={item} type="button" className="th-tag" onClick={() => setPrompt(item)}>
+                <Sparkle size={13} className="mr-1 inline" />
                 {item}
               </button>
             ))}
           </div>
 
           {loading ? (
-            <div className="grok-answer">
-              <div className="grok-answer-head">
-                <ChatTeardropText size={16} />
-                Ask
+            <div className="s-card mt-5 p-4">
+              <div className="mb-1.5 flex items-center gap-2 text-footnote font-semibold text-fg">
+                <ChatTeardropText size={16} /> Ask
               </div>
-              <span className="grok-loading">Thinking it through…</span>
+              <span className="text-small text-text-3">Thinking it through…</span>
             </div>
           ) : null}
 
           {answer ? (
-            <div className="grok-answer">
-              <div className="grok-answer-head">
-                <ChatTeardropText size={16} />
-                Ask
+            <div className="s-card mt-5 p-4">
+              <div className="mb-2 flex items-center gap-2 text-footnote font-semibold text-fg">
+                <ChatTeardropText size={16} /> Ask
               </div>
-              {answer}
-              <div className="grok-chips" style={{ padding: "14px 0 0" }}>
-                <button
-                  type="button"
-                  className="grok-chip"
-                  onClick={() => ask()}
-                >
+              <p className="whitespace-pre-wrap text-small leading-relaxed text-text-2">{answer}</p>
+              <div className="s-chip-row mt-4">
+                <button type="button" className="th-tag" onClick={() => ask()}>
                   Ask again
                 </button>
                 <button
                   type="button"
-                  className="grok-chip"
+                  className="th-tag"
                   onClick={() => {
                     setAnswer(null);
                     setPrompt("");

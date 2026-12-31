@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Spinner } from "@/components/spinner";
 import { resolveAvatar } from "@/components/avatar";
 import { RightSidebar } from "@/components/right-sidebar";
@@ -11,63 +11,61 @@ import { useSession } from "@/components/session-provider";
 import { getDataSource } from "@/lib/data";
 import { useStore } from "@/lib/data/data-provider";
 import { useT } from "@/lib/i18n";
-import { applyTheme, onSystemThemeChange, readTheme, type ThemeId } from "@/lib/theme";
-import { useRouter } from "next/navigation";
+import { applyTheme, readTheme, type ThemeId } from "@/lib/theme";
 import {
   Bell,
-  CaretRight,
-  CaretUp,
   ChatCircle,
-  Check,
   CirclesThreePlus,
-  Desktop,
-  DotsThreeVertical,
+  Compass,
   GearSix,
   House,
   MagnifyingGlass,
-  MoonStars,
-  PlayCircle,
+  Moon,
+  Plus,
   Question,
   Sun,
-  Translate,
   TrendUp,
-  UserCircle,
+  User,
   UsersThree,
-  X as CloseIcon,
+  X,
 } from "@phosphor-icons/react";
 
 const NAV = [
   { href: "/feed", label: "Home", icon: House },
   { href: "/explore", label: "Explore", icon: MagnifyingGlass },
-  { href: "/reels", label: "Reels", icon: PlayCircle },
+  { href: "/reels", label: "Reels", icon: Compass },
   { href: "/follows", label: "Following", icon: UsersThree },
   { href: "/communities", label: "Communities", icon: CirclesThreePlus },
   { href: "/trending", label: "Trending", icon: TrendUp },
   { href: "/chats", label: "Chats", icon: ChatCircle },
-  { href: "/ask", label: "Anonymous Ask", icon: Question },
+  { href: "/ask", label: "Ask", icon: Question },
   { href: "/notifications", label: "Notifications", icon: Bell },
 ] as const;
 
-const PUBLIC_PREFIXES = ["/forgot-password", "/reset-password"];
+const MOBILE_NAV = [
+  { href: "/feed", label: "Home", icon: House },
+  { href: "/explore", label: "Search", icon: MagnifyingGlass },
+  { href: "/reels", label: "Reels", icon: Compass },
+  { href: "/chats", label: "Chats", icon: ChatCircle },
+  { href: "/notifications", label: "Alerts", icon: Bell },
+] as const;
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { user, loading, verified, verifiedTick, signIn } = useSession();
-  const { t, lang, setLang } = useT();
+  const { user, loading, signIn } = useSession();
+  const { lang, setLang } = useT();
   const { profilesById } = useStore();
   const router = useRouter();
+  const pathname = usePathname();
   const [unread, setUnread] = useState(0);
   const [composeOpen, setComposeOpen] = useState(false);
-  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
-  const isMap = pathname.startsWith("/map");
-  const isFeed = pathname.startsWith("/feed");
-  const [submenu, setSubmenu] = useState<"language" | "theme" | "accounts" | null>(null);
-  const [menuBox, setMenuBox] = useState({ left: 16, bottom: 96 });
   const [theme, setTheme] = useState<ThemeId>("system");
+  const menuRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const accountRef = useRef<HTMLDivElement | null>(null);
-  const closeTimer = useRef<number | null>(null);
-  const submenuTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    setTheme(readTheme());
+  }, []);
 
   useEffect(() => {
     if (!user) {
@@ -90,65 +88,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [user, pathname]);
 
   useEffect(() => {
-    const sync = () => setTheme(readTheme());
-    sync();
-    return onSystemThemeChange(sync);
-  }, []);
-
-  useEffect(() => {
     setMenuOpen(false);
-    setSubmenu(null);
   }, [pathname]);
 
-  function openAccountMenu() {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    const rect = triggerRef.current?.getBoundingClientRect();
-    if (rect) setMenuBox({ left: rect.left, bottom: window.innerHeight - rect.top + 8 });
-    setMenuOpen(true);
-  }
-  function scheduleClose() {
-    closeTimer.current = window.setTimeout(() => { setMenuOpen(false); setSubmenu(null); }, 140);
-  }
-  function keepOpen() {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-  }
-  function openSubmenu(name: "language" | "theme" | "accounts") {
-    if (submenuTimer.current) { window.clearTimeout(submenuTimer.current); submenuTimer.current = null; }
-    setSubmenu(name);
-  }
-  function scheduleSubmenuClose() {
-    if (submenuTimer.current) window.clearTimeout(submenuTimer.current);
-    submenuTimer.current = window.setTimeout(() => { submenuTimer.current = null; setSubmenu(null); }, 220);
-  }
-  function chooseTheme(next: ThemeId) {
-    applyTheme(next);
-    setTheme(next);
-  }
-  function openMyProfile(event?: React.MouseEvent) {
-    if (event && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0)) return;
-    event?.preventDefault();
-    setMenuOpen(false);
-    setSubmenu(null);
-    router.push(`/u/${user?.username || "you"}`);
-  }
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Node;
+      if (menuRef.current?.contains(t) || triggerRef.current?.contains(t)) return;
+      setMenuOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenuOpen(false);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
-  /* No login screen: a signed-out browser continues as the seeded demo account. */
   useEffect(() => {
     if (!loading && !user) signIn("local");
   }, [loading, user, signIn]);
 
-  if (loading) {
-    return (
-      <div className="grid min-h-dvh place-items-center bg-black text-white">
-        <Spinner size={22} />
-      </div>
-    );
+  function chooseTheme(next: ThemeId) {
+    applyTheme(next);
+    setTheme(next);
   }
 
-  if (!user) {
-    if (PUBLIC_PREFIXES.some((p) => pathname.startsWith(p))) return <>{children}</>;
+  if (loading || !user) {
     return (
-      <div className="grid min-h-dvh place-items-center bg-black text-white">
+      <div className="grid min-h-dvh place-items-center bg-bg text-fg">
         <Spinner size={22} />
       </div>
     );
@@ -156,136 +126,176 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const profileHref = `/u/${user.username}`;
   const me = profilesById[user.id];
+  const displayName = me?.displayName || user.displayName || user.username;
+  const avatar = resolveAvatar(me?.avatarUrl || user.avatarUrl);
 
   return (
-    <div className={`x-app${isMap ? " x-app--map" : ""}${isFeed ? " x-app--feed" : ""}`}>
-      <aside className="x-left" aria-label="Primary">
-        <div className="x-left-inner">
-          <Link href="/feed" className="x-logo" aria-label="Home">
-              <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-            </Link>
-          <nav className="x-nav">
+    <div className="s-app">
+      <div className="s-grid">
+        <aside className="s-left" aria-label="Primary">
+          <Link href="/feed" className="s-brand">
+            <img src="/logo-mark.png" alt="" />
+            <span>Tirbeo</span>
+          </Link>
+          <nav className="s-nav">
             {NAV.map((item) => {
-              const href = item.href;
               const Icon = item.icon;
-              const active = pathname.startsWith(item.href);
+              const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
               return (
-                <Link key={item.label} href={href} className={`x-nav-item${active ? " is-active" : ""}`}>
-                  <Icon className="x-nav-icon" weight={active ? "fill" : "regular"} />
-                  <span className="x-nav-label">{item.label}</span>
+                <Link key={item.href} href={item.href} className={`s-nav-item${active ? " is-active" : ""}`}>
+                  <Icon weight={active ? "fill" : "regular"} />
+                  <span>{item.label}</span>
+                  {item.href === "/notifications" && unread > 0 && <span className="s-nav-badge">{unread > 99 ? "99+" : unread}</span>}
                 </Link>
               );
             })}
           </nav>
-          <button type="button" className="x-post-cta" onClick={() => setComposeOpen(true)}>Post</button>
-          <div ref={accountRef} className="x-account" onMouseEnter={openAccountMenu} onMouseLeave={scheduleClose}>
+          <button type="button" className="s-post-btn" onClick={() => setComposeOpen(true)}>
+            <Plus size={18} weight="bold" /> Post
+          </button>
+          <div className="s-left-foot">
             <button
               ref={triggerRef}
               type="button"
-              className="x-account-trigger"
+              className="s-account-btn"
               aria-haspopup="menu"
               aria-expanded={menuOpen}
               aria-label="Account menu"
-              title="Account menu"
-              onClick={() => { if (menuOpen) { setMenuOpen(false); setSubmenu(null); } else openAccountMenu(); }}
+              onClick={() => setMenuOpen((v) => !v)}
             >
-              <img src={resolveAvatar(me?.avatarUrl || user.avatarUrl)} alt="" className="x-account-avatar" />
-              <span className="x-account-text">
-                <span className="x-account-name">{me?.displayName || user.username}</span>
-                <span className="x-account-handle">@{user.username}</span>
+              <img src={avatar} alt="" className="s-account-avatar" />
+              <span className="s-account-meta">
+                <span className="s-account-name">{displayName}</span>
+                <span className="s-account-handle">@{user.username}</span>
               </span>
-              <DotsThreeVertical className="x-account-chevron" size={22} weight="bold" aria-hidden="true" />
             </button>
+          </div>
+        </aside>
 
-            {menuOpen ? (
-              <div className="xam" role="menu" aria-label="Account menu" style={{ left: menuBox.left, bottom: menuBox.bottom }} onMouseEnter={keepOpen}>
-                <Link href={profileHref} className="xam-account" onClick={openMyProfile}>
-                  <img src={resolveAvatar(me?.avatarUrl || user.avatarUrl)} alt="" className="xam-account-avatar" />
-                  <span className="xam-account-text">
-                    <span className="xam-account-name">{me?.displayName || user.username}</span>
-                    <span className="xam-account-handle">@{user.username}</span>
-                  </span>
-                  <CaretRight className="xam-caret" size={16} weight="bold" />
-                </Link>
-                <Link href={profileHref} role="menuitem" className="xam-row" onClick={openMyProfile}>
-                  <span className="xam-ic"><UserCircle size={26} weight="bold" /></span>
-                  <span className="xam-txt">My Profile</span>
-                </Link>
-                <Link href="/settings" role="menuitem" className="xam-row" onClick={() => { setMenuOpen(false); setSubmenu(null); }}>
-                  <span className="xam-ic"><GearSix size={26} weight="bold" /></span>
-                  <span className="xam-txt">Settings</span>
-                </Link>
+        <main className="s-center">{children}</main>
 
-                <div className="xam-block">
-                  <div className="xam-sub" onMouseEnter={() => openSubmenu("language")} onMouseLeave={scheduleSubmenuClose}>
-                    <button type="button" className={`xam-row${submenu === "language" ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={submenu === "language"} onClick={() => setSubmenu(submenu === "language" ? null : "language")}>
-                      <span className="xam-ic"><Translate size={26} weight="bold" /></span>
-                      <span className="xam-txt">Language</span>
-                      <span className="xam-value">{lang === "en" ? "English" : "नेपाली"}</span>
-                      <CaretRight className="xam-caret" size={18} weight="bold" />
-                    </button>
-                    {submenu === "language" ? (
-                      <div className="xam-flyout xam-flyout--up" role="menu" aria-label="Language" onMouseEnter={() => openSubmenu("language")} onMouseLeave={scheduleSubmenuClose}>
-                        <p className="xam-flyout-title">Language</p>
-                        <button type="button" role="menuitemradio" aria-checked={lang === "en"} className={`xam-opt${lang === "en" ? " is-active" : ""}`} onClick={() => { setLang("en"); setSubmenu(null); }}>
-                          <span>English</span>
-                          {lang === "en" ? <Check size={16} weight="bold" /> : null}
-                        </button>
-                        <button type="button" role="menuitemradio" aria-checked={lang === "ne"} className={`xam-opt${lang === "ne" ? " is-active" : ""}`} onClick={() => { setLang("ne"); setSubmenu(null); }}>
-                          <span>नेपाली</span>
-                          {lang === "ne" ? <Check size={16} weight="bold" /> : null}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="xam-sub" onMouseEnter={() => openSubmenu("theme")} onMouseLeave={scheduleSubmenuClose}>
-                    <button type="button" className={`xam-row${submenu === "theme" ? " is-open" : ""}`} aria-haspopup="menu" aria-expanded={submenu === "theme"} onClick={() => setSubmenu(submenu === "theme" ? null : "theme")}>
-                      <span className="xam-ic"><MoonStars size={26} weight="bold" /></span>
-                      <span className="xam-txt">Theme</span>
-                      <span className="xam-value">{theme === "system" ? "System" : theme === "light" ? "Light" : "Dark"}</span>
-                      <CaretRight className="xam-caret" size={18} weight="bold" />
-                    </button>
-                    {submenu === "theme" ? (
-                      <div className="xam-flyout xam-flyout--up" role="menu" aria-label="Theme" onMouseEnter={() => openSubmenu("theme")} onMouseLeave={scheduleSubmenuClose}>
-                        <p className="xam-flyout-title">Theme</p>
-                        <button type="button" role="menuitemradio" aria-checked={theme === "system"} className={`xam-opt${theme === "system" ? " is-active" : ""}`} onClick={() => { chooseTheme("system"); setSubmenu(null); }}>
-                          <Desktop size={16} weight="bold" className="xam-opt-icon" />
-                          <span>System</span>
-                          {theme === "system" ? <Check size={16} weight="bold" /> : null}
-                        </button>
-                        <button type="button" role="menuitemradio" aria-checked={theme === "light"} className={`xam-opt${theme === "light" ? " is-active" : ""}`} onClick={() => { chooseTheme("light"); setSubmenu(null); }}>
-                          <Sun size={16} weight="bold" className="xam-opt-icon" />
-                          <span>Light</span>
-                          {theme === "light" ? <Check size={16} weight="bold" /> : null}
-                        </button>
-                        <button type="button" role="menuitemradio" aria-checked={theme === "dark"} className={`xam-opt${theme === "dark" ? " is-active" : ""}`} onClick={() => { chooseTheme("dark"); setSubmenu(null); }}>
-                          <MoonStars size={16} weight="bold" className="xam-opt-icon" />
-                          <span>Dark</span>
-                          {theme === "dark" ? <Check size={16} weight="bold" /> : null}
-                        </button>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-            ) : null}
+        <div className="s-right">
+          <RightSidebar />
+        </div>
+      </div>
+
+      <nav className="s-mobile-nav" aria-label="Primary">
+        {MOBILE_NAV.slice(0, 2).map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link key={item.href} href={item.href} className={active ? "is-active" : ""}>
+              <Icon weight={active ? "fill" : "regular"} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          aria-label="New post"
+          onClick={() => setComposeOpen(true)}
+          className="grid size-11 place-items-center rounded-full bg-accent-solid text-white"
+        >
+          <Plus size={22} weight="bold" />
+        </button>
+        {MOBILE_NAV.slice(2, 4).map((item) => {
+          const Icon = item.icon;
+          const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+          return (
+            <Link key={item.href} href={item.href} className={active ? "is-active" : ""}>
+              <Icon weight={active ? "fill" : "regular"} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+        <Link href={profileHref} className={pathname.startsWith(`/u/${user.username}`) ? "is-active" : ""}>
+          <User weight={pathname.startsWith(`/u/${user.username}`) ? "fill" : "regular"} />
+          <span>Profile</span>
+        </Link>
+      </nav>
+
+      {menuOpen && (
+        <div ref={menuRef} className="s-account-menu" role="menu" aria-label="Account menu" style={{ left: 12, bottom: 76 }}>
+          <Link href={profileHref} role="menuitem" className="s-menu-row" onClick={() => setMenuOpen(false)}>
+            <img src={avatar} alt="" className="size-9 rounded-full object-cover" />
+            <span className="min-w-0">
+              <span className="block truncate text-small font-semibold">{displayName}</span>
+              <span className="block truncate text-caption1 text-text-4">@{user.username}</span>
+            </span>
+          </Link>
+          <div className="s-menu-sep" />
+          <Link href={profileHref} role="menuitem" className="s-menu-row" onClick={() => setMenuOpen(false)}>
+            <User /> My profile
+          </Link>
+          <Link href="/settings" role="menuitem" className="s-menu-row" onClick={() => setMenuOpen(false)}>
+            <GearSix /> Settings
+          </Link>
+          <div className="s-menu-sep" />
+          <div className="px-2.5 py-1.5">
+            <p className="mb-1 text-caption1 font-semibold uppercase tracking-wide text-text-4">Theme</p>
+            <div className="flex gap-1">
+              {(
+                [
+                  ["light", "Light", Sun],
+                  ["dark", "Dark", Moon],
+                  ["system", "Auto", GearSix],
+                ] as const
+              ).map(([id, label, Icon]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`s-menu-opt justify-center border ${theme === id ? "border-accent bg-accent-soft text-accent-text" : "border-border"}`}
+                  onClick={() => chooseTheme(id)}
+                >
+                  <Icon size={14} /> {label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="px-2.5 py-1.5">
+            <p className="mb-1 text-caption1 font-semibold uppercase tracking-wide text-text-4">Language</p>
+            <div className="flex gap-1">
+              <button
+                type="button"
+                className={`s-menu-opt justify-center border ${lang === "en" ? "border-accent bg-accent-soft text-accent-text" : "border-border"}`}
+                onClick={() => setLang("en")}
+              >
+                English
+              </button>
+              <button
+                type="button"
+                className={`s-menu-opt justify-center border ${lang === "ne" ? "border-accent bg-accent-soft text-accent-text" : "border-border"}`}
+                onClick={() => setLang("ne")}
+              >
+                नेपाली
+              </button>
+            </div>
           </div>
         </div>
-      </aside>
-
-      <main className="x-main">
-        <div className="x-center">{children}</div>
-      </main>
-
-      {isFeed && <RightSidebar />}
+      )}
 
       {composeOpen && (
-        <div className="x-modal-scrim" role="dialog" aria-modal="true" aria-label="Post" onClick={() => setComposeOpen(false)}>
-          <div className="x-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="x-modal-head">
-              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setComposeOpen(false)}><CloseIcon /></button>
+        <div
+          className="sheet-scrim"
+          role="dialog"
+          aria-modal="true"
+          aria-label="New post"
+          onClick={() => setComposeOpen(false)}
+        >
+          <div className="s-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="s-sheet-head">
+              <span>New post</span>
+              <button type="button" className="icon-btn" aria-label="Close" onClick={() => setComposeOpen(false)}>
+                <X size={18} />
+              </button>
             </div>
-            <Composer autoFocus onPosted={() => setComposeOpen(false)} placeholder="What's happening?" />
+            <Composer
+              autoFocus
+              onPosted={() => {
+                setComposeOpen(false);
+                router.push("/feed");
+              }}
+            />
           </div>
         </div>
       )}

@@ -6,7 +6,8 @@ const LANG_BOOT = `(function(){try{var v=localStorage.getItem("tirbeo.social.lan
 import { SessionProvider } from "@/components/session-provider";
 import { I18nProvider } from "@/lib/i18n";
 import "./globals.css";
-import "./styles/account-menu.css";
+import "./social.css";
+
 export const metadata: Metadata = {
   title: {
     default: "Tirbeo Social",
@@ -22,8 +23,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#000000" },
-    { media: "(prefers-color-scheme: light)", color: "#fcfcfc" },
+    { media: "(prefers-color-scheme: dark)", color: "#1b1b1b" },
+    { media: "(prefers-color-scheme: light)", color: "#fafafa" },
   ],
 };
 
@@ -31,15 +32,8 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    // The boot script writes data-theme before React hydrates, so server and
-    // client markup intentionally differ on that attribute.
     <html lang="en" suppressHydrationWarning>
       <head>
-        {/* SF Pro is the system face on Apple devices (loaded via the system
-            font stack). Inter is the closest open substitute for other
-            platforms. Mukta carries Devanagari so नेपाली copy never drops to
-            a mismatched system face. Both load at runtime — the page degrades
-            to the system stack offline. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

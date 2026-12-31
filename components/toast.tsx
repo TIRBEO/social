@@ -30,9 +30,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={show}>
       {children}
-      <div className="x-toasts" role="status" aria-live="polite">
+      <div className="s-toast-wrap" role="status" aria-live="polite">
         {items.map((item) => (
-          <div key={item.id} className="x-toast">
+          <div key={item.id} className="s-toast">
             {item.text}
           </div>
         ))}

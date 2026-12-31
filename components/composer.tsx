@@ -2,42 +2,30 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Spinner } from "@/components/spinner";
+import { Avatar } from "@/components/avatar";
 import { useStore } from "@/lib/data/data-provider";
 import { useT } from "@/lib/i18n";
 import { getDataSource } from "@/lib/data";
-import { compactCount } from "@/lib/format";
 import { processAndStore, releaseMediaUrl, MEDIA_ACCEPT } from "@/lib/data/local/media";
 import { POST_MAX_CHARS, POST_MAX_IMAGES } from "@/lib/data/local/util";
 import { AUTH_MESSAGES } from "@/lib/mail/outbox";
-import {
-  BarChart3,
-  Camera,
-  Check,
-  Globe,
-  Image as ImageIcon,
-  Lock,
-  MapPin,
-  X,
-  UserRound,
-  defineSymbol,
-} from "@tirbeo/design-tokens";
-
-const ImageGifsSymbol = defineSymbol('SFPhotoBadgePlus');
-const PollSymbol = defineSymbol('SFChartBar');
-const EmojiSymbol = defineSymbol('SFCharacter');
-const CalendarSymbol = defineSymbol('SFCalendar');
-const FlagSymbol = defineSymbol('SFFlag');
-
-/* Threads' composer: avatar on the left, borderless text that grows with the
-   post, and a footer row — globe audience, camera, the 500-char ring. The
-   primary button lives in the footer, dimmed until there is something to post. */
+import { Image as ImageIcon, Globe, Lock, X } from "@phosphor-icons/react";
 
 const LIMIT = POST_MAX_CHARS;
-const RING = 2 * Math.PI * 9; // r=9 → circumference ≈ 56.5
 
 type Pending = { id: string; url: string };
 
-export function Composer({ autoFocus, onPosted, placeholder }: { autoFocus?: boolean; onPosted?: () => void; placeholder?: string }) {
+export function Composer({
+  autoFocus,
+  onPosted,
+  placeholder,
+  communityId,
+}: {
+  autoFocus?: boolean;
+  onPosted?: () => void;
+  placeholder?: string;
+  communityId?: string;
+}) {
   const { me, createPost } = useStore();
   const { t } = useT();
   const [text, setText] = useState("");
@@ -45,18 +33,14 @@ export function Composer({ autoFocus, onPosted, placeholder }: { autoFocus?: boo
   const [busy, setBusy] = useState(false);
   const [fail, setFail] = useState<string | null>(null);
   const [followersOnly, setFollowersOnly] = useState(false);
-  const [open, setOpen] = useState(false);
   const [mediaError, setMediaError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  /* One line until the text says otherwise: height follows content (Threads'
-     composer never shows an empty well). field-sizing handles it natively in
-     new engines; this covers the rest. */
   const autosize = useCallback(() => {
     const el = inputRef.current;
-    if (!el || CSS.supports('field-sizing', 'content')) return;
-    el.style.height = 'auto';
+    if (!el || CSS.supports("field-sizing", "content")) return;
+    el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 180)}px`;
   }, []);
   useEffect(autosize, [text, autosize]);
@@ -64,9 +48,6 @@ export function Composer({ autoFocus, onPosted, placeholder }: { autoFocus?: boo
   const used = text.length;
   const over = used > LIMIT;
   const canPost = (text.trim().length > 0 || pending.length > 0) && !over && !busy;
-  const progress = Math.min(used / LIMIT, 1);
-  /* Green → amber → red, the same ramp Threads walks as you fill up. */
-  const ringColor = over ? "var(--danger)" : progress > 0.9 ? "var(--warn)" : "var(--success)";
 
   async function pickFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(e.target.files ?? [])];
@@ -99,10 +80,9 @@ export function Composer({ autoFocus, onPosted, placeholder }: { autoFocus?: boo
     setBusy(true);
     setFail(null);
     try {
-      await createPost(text.trim(), pending.map((p) => p.id), followersOnly ? "followers" : undefined);
+      await createPost(text.trim(), pending.map((p) => p.id), followersOnly ? "followers" : undefined, communityId);
       setText("");
       setPending([]);
-      setOpen(false);
       onPosted?.();
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
@@ -116,104 +96,87 @@ export function Composer({ autoFocus, onPosted, placeholder }: { autoFocus?: boo
 
   return (
     <form
-      className="th-composer"
+      className="s-composer"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <span className="th-thread-avatar">
-        <UserRound className="size-[38px]" />
-      </span>
-      <div className="th-composer-body">
+      <Avatar src={me.avatarUrl} alt="" size={40} mediaId={me.avatarMediaId} />
+      <div className="s-composer-box">
         <textarea
           ref={inputRef}
           value={text}
           autoFocus={autoFocus}
           rows={1}
-          onFocus={() => setOpen(true)}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") submit();
           }}
           placeholder={placeholder ?? t("composer.placeholder")}
           maxLength={LIMIT + 100}
-          className="th-composer-input"
+          className="s-composer-input"
           aria-label="New post"
         />
 
-        {(pending.length > 0 || mediaError) && (
+        {pending.length > 0 && (
           <div className="flex flex-wrap gap-2 py-2">
             {pending.map((p, i) => (
               <span key={p.id} className="relative inline-block">
-                <img src={p.url} alt="" className="h-20 w-20 rounded-xl border border-hairline object-cover" />
+                <img src={p.url} alt="" className="h-20 w-20 rounded-xl border border-border object-cover" />
                 <button
                   type="button"
                   onClick={() => removeImage(i)}
-                  className="absolute -right-1.5 -top-1.5 grid size-[22px] place-items-center rounded-full bg-surface-3 text-fg"
+                  className="absolute -top-1.5 -right-1.5 grid size-[22px] place-items-center rounded-full bg-surface-3 text-fg"
                   aria-label={`Remove image ${i + 1}`}
                 >
-                  <X className="size-[12px]" />
+                  <X size={12} />
                 </button>
               </span>
             ))}
-            {mediaError && <p className="self-center text-footnote text-danger-text">{mediaError}</p>}
           </div>
         )}
+        {mediaError && <p className="text-footnote text-danger-text">{mediaError}</p>}
         {fail && (
-          <p className="th-composer-fail text-subhead text-danger-text" role="alert">{fail}</p>
+          <p className="text-footnote text-danger-text" role="alert">
+            {fail}
+          </p>
         )}
-        <div className={`th-composer-foot is-open`}>
+
+        <div className="s-composer-foot">
           <button
             type="button"
-            className="th-audience"
+            className={`s-chip${followersOnly ? " is-on" : ""}`}
             role="switch"
             aria-checked={followersOnly}
             aria-label={t("composer.audience")}
             title={t("composer.audienceHint")}
             onClick={() => setFollowersOnly((v) => !v)}
           >
-            {followersOnly ? <Lock className="size-[15px]" /> : <Globe className="size-[15px]" />} {followersOnly ? t("composer.followersOnly") : t("composer.public")}
+            {followersOnly ? <Lock size={13} /> : <Globe size={13} />}
+            {followersOnly ? t("composer.followersOnly") : t("composer.public")}
           </button>
-          <div className="th-composer-actions">
-            <button type="button" className="icon-btn th-tool" aria-label="Add media" disabled={pending.length >= POST_MAX_IMAGES} onClick={() => fileRef.current?.click()}>
-              <ImageIcon className="size-[18px]" />
+          <div className="s-composer-tools">
+            <button
+              type="button"
+              className="s-composer-tool"
+              aria-label="Add media"
+              disabled={pending.length >= POST_MAX_IMAGES}
+              onClick={() => fileRef.current?.click()}
+            >
+              <ImageIcon size={18} />
             </button>
-            <button type="button" className="icon-btn th-tool" aria-label="GIF" disabled>
-              <ImageGifsSymbol className="size-[14px]" />
-            </button>
-            <button type="button" className="icon-btn th-tool" aria-label="Poll" disabled>
-              <PollSymbol className="size-[14px]" />
-            </button>
-            <button type="button" className="icon-btn th-tool" aria-label="Emoji" disabled>
-              <EmojiSymbol className="size-[14px]" />
-            </button>              <button type="button" className="icon-btn th-tool x-schedule" aria-label="Schedule" disabled>
-
-              <CalendarSymbol className="size-[14px]" />
-            </button>
-            <button type="button" className="icon-btn th-tool x-location" aria-label="Location" disabled>
-              <MapPin className="size-[14px]" />
-            </button>
-            <button type="button" className="icon-btn th-tool x-flag" aria-label="Flag" disabled>
-              <FlagSymbol className="size-[14px]" />
-            </button>              <input ref={fileRef} type="file" accept={MEDIA_ACCEPT} multiple className="hidden" onChange={pickFiles} />
-            {used > 0 && (
-              <span className="th-ring" aria-hidden="true" style={{ ["--ring-color" as string]: ringColor }}>
-                <svg viewBox="0 0 22 22" width="22" height="22">
-                  <circle cx="11" cy="11" r="9" className="th-ring-bg" />
-                  <circle
-                    cx="11"
-                    cy="11"
-                    r="9"
-                    className="th-ring-fg"
-                    strokeDasharray={`${RING}`}
-                    strokeDashoffset={`${RING * (1 - progress)}`}
-                  />
-                </svg>
-                {over && <b className="th-ring-over">{compactCount(used - LIMIT)}</b>}
-              </span>
-            )}
+            <input ref={fileRef} type="file" accept={MEDIA_ACCEPT} multiple className="hidden" onChange={pickFiles} />
           </div>
+          <div className="s-composer-spacer" />
+          {used > 0 && (
+            <span className={`text-caption1 tabular-nums ${over ? "text-danger-text" : "text-text-4"}`}>
+              {used}/{LIMIT}
+            </span>
+          )}
+          <button type="submit" className="s-post-btn-sm" disabled={!canPost} aria-busy={busy || undefined}>
+            {busy ? <Spinner size={13} /> : t("composer.post")}
+          </button>
         </div>
       </div>
     </form>

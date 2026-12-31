@@ -1,14 +1,15 @@
 "use client";
 
 import { Suspense, useState, type FormEvent } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   ClockCounterClockwise,
   PaperPlaneTilt,
   Sparkle,
 } from "@phosphor-icons/react";
 import { GrokIcon } from "@/components/grok-icon";
+import { PageHeader } from "@/components/page-header";
+import { PageLoading } from "@/components/empty-state";
 
 const suggestions = [
   "Summarize today's news",
@@ -34,7 +35,6 @@ function answerFor(prompt: string) {
 }
 
 function GrokInner() {
-  const router = useRouter();
   const params = useSearchParams();
   const [prompt, setPrompt] = useState(params.get("q") ?? "");
   const [answer, setAnswer] = useState<string | null>(null);
@@ -55,96 +55,71 @@ function GrokInner() {
 
   return (
     <>
-      <header className="topbar">
-        <button
-          type="button"
-          className="topbar-icon"
-          aria-label="Back"
-          onClick={() => router.back()}
-        >
-          <ArrowLeft size={20} />
-        </button>
-        <h1>Grok</h1>
-      </header>
+      <PageHeader title="Grok" subtitle="Your local timeline assistant" back="/explore" />
 
-      <div className="grok-page">
-        <section className="grok-hero">
-          <span className="grok-mark">
-            <GrokIcon size={26} weight="bold" />
+      <div className="s-settings-page">
+        <section className="s-card mb-5 p-5">
+          <span className="mb-3 grid size-12 place-items-center rounded-2xl border border-border bg-accent-soft text-accent-text">
+            <GrokIcon size={24} weight="bold" />
           </span>
-          <h2>Ask Grok anything</h2>
-          <p>
-            Get a fast take on what is happening, explain a post, or draft your
-            next reply. This is a local demo response.
+          <h2 className="text-title3 font-bold tracking-tight text-fg">Ask Grok anything</h2>
+          <p className="mt-2 text-small leading-relaxed text-text-3">
+            Get a fast take on what is happening, explain a post, or draft your next reply. This is a local demo response.
           </p>
         </section>
 
-        <form className="grok-form" onSubmit={ask}>
+        <form className="s-form" onSubmit={ask}>
           <textarea
             value={prompt}
             onChange={(event) => setPrompt(event.target.value)}
             placeholder="What do you want to know?"
             aria-label="Ask Grok"
             maxLength={2000}
+            className="s-textarea"
           />
-          <div className="grok-form-row">
-            <span className="grok-hint">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-footnote text-text-4">
               {prompt.length > 0 ? `${prompt.length}/2000` : "Press Ask to continue"}
             </span>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={!prompt.trim() || loading}
-            >
-              <PaperPlaneTilt size={18} weight="fill" />
+            <button type="submit" className="s-btn" disabled={!prompt.trim() || loading}>
+              <PaperPlaneTilt size={17} weight="fill" />
               {loading ? "Thinking…" : "Ask"}
             </button>
           </div>
         </form>
 
-        <div className="grok-chips">
+        <div className="s-chip-row mt-4">
           {suggestions.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className="grok-chip"
-              onClick={() => setPrompt(item)}
-            >
-              <Sparkle size={14} />
+            <button key={item} type="button" className="th-tag" onClick={() => setPrompt(item)}>
+              <Sparkle size={13} className="mr-1 inline" />
               {item}
             </button>
           ))}
         </div>
 
         {loading ? (
-          <div className="grok-answer">
-            <div className="grok-answer-head">
-              <GrokIcon size={16} />
-              Grok
+          <div className="s-card mt-5 p-4">
+            <div className="mb-1.5 flex items-center gap-2 text-footnote font-semibold text-fg">
+              <GrokIcon size={16} /> Grok
             </div>
-            <span className="grok-loading">Reading the timeline…</span>
+            <span className="text-small text-text-3">Reading the timeline…</span>
           </div>
         ) : null}
 
         {answer ? (
-          <div className="grok-answer">
-            <div className="grok-answer-head">
-              <GrokIcon size={16} />
-              Grok
+          <div className="s-card mt-5 p-4">
+            <div className="mb-2 flex items-center gap-2 text-footnote font-semibold text-fg">
+              <GrokIcon size={16} /> Grok
             </div>
-            {answer}
-            <div className="grok-chips" style={{ padding: "14px 0 0" }}>
-              <button
-                type="button"
-                className="grok-chip"
-                onClick={() => ask()}
-              >
-                <ClockCounterClockwise size={14} />
+            <p className="whitespace-pre-wrap text-small leading-relaxed text-text-2">{answer}</p>
+            <div className="s-chip-row mt-4">
+              <button type="button" className="th-tag" onClick={() => ask()}>
+                <ClockCounterClockwise size={13} className="mr-1 inline" />
                 Regenerate
               </button>
               <button
                 type="button"
-                className="grok-chip"
+                className="th-tag"
                 onClick={() => {
                   setAnswer(null);
                   setPrompt("");
@@ -162,7 +137,7 @@ function GrokInner() {
 
 export default function GrokPage() {
   return (
-    <Suspense fallback={<div className="page-loading">Loading…</div>}>
+    <Suspense fallback={<PageLoading label="Loading Grok" />}>
       <GrokInner />
     </Suspense>
   );

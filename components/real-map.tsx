@@ -13,16 +13,7 @@ export function RealMap({
   const src = `https://maps.google.com/maps?q=${q}&z=${zoom}&ie=UTF8&iwloc=&output=embed`;
   const h = typeof height === "number" ? `${height}px` : height;
   return (
-    <div
-      style={{
-        width: "100%",
-        height: h,
-        borderRadius: 16,
-        overflow: "hidden",
-        background: "#0a0a0a",
-        border: "1px solid #2f3336",
-      }}
-    >
+    <div className="s-map-wrap" style={{ height: h }}>
       <iframe
         title={`Map of ${location}`}
         src={src}

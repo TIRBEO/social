@@ -3,23 +3,32 @@
    it is NOT a security boundary and must never ship as real auth. A real
    deployment verifies Argon2id server-side (apps/api/features/auth/password.ts). */
 
+import { pbkdf2Sha256 } from "./pbkdf2";
+
 const ITERATIONS = 100_000;
 
-function toHex(buf: ArrayBuffer): string {
-  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0")).join("");
+function toHex(data: ArrayBuffer | Uint8Array): string {
+  const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 export function randomSalt(): string {
   const bytes = new Uint8Array(16);
   crypto.getRandomValues(bytes);
-  return toHex(bytes.buffer);
+  return toHex(bytes);
 }
 
 export async function hashPassword(password: string, saltHex: string): Promise<string> {
   const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
   const salt = new Uint8Array(saltHex.match(/.{2}/g)!.map((h) => parseInt(h, 16)));
-  const bits = await crypto.subtle.deriveBits(
+  /* Web Crypto is missing outside secure contexts (plain HTTP on a LAN IP,
+     e.g. testing on a phone), so fall back to the pure-JS PBKDF2 there. */
+  const subtle = typeof crypto !== "undefined" ? crypto.subtle : undefined;
+  if (!subtle) {
+    return toHex(pbkdf2Sha256(enc.encode(password), salt, ITERATIONS));
+  }
+  const key = await subtle.importKey("raw", enc.encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await subtle.deriveBits(
     { name: "PBKDF2", salt, iterations: ITERATIONS, hash: "SHA-256" },
     key,
     256,
@@ -40,5 +49,5 @@ export async function verifyPassword(password: string, saltHex: string, expected
 export function randomToken(bytes = 24): string {
   const buf = new Uint8Array(bytes);
   crypto.getRandomValues(buf);
-  return toHex(buf.buffer);
+  return toHex(buf);
 }
